@@ -2086,6 +2086,7 @@ tr:hover td {
   max-width: 1180px;
   width: 100%;
   margin: 0 auto;
+  padding-bottom: 5.5rem;
 }
 
 .public-loading {
@@ -2520,7 +2521,7 @@ tr:hover td {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 22px 26px;
+  padding: 22px 170px 22px 26px;
   background: var(--gold-light);
   border: 1px solid var(--gold-border);
   border-radius: var(--radius-lg);
@@ -2647,6 +2648,7 @@ tr:hover td {
   .landing-dev-promo {
     flex-direction: column;
     align-items: flex-start;
+    padding: 20px 22px;
   }
   .integration-grid {
     grid-template-columns: 1fr;

@@ -212,7 +212,7 @@ export default function PublicLanding({
           <p className="eyebrow">Desarrollo a medida &amp; ciberseguridad</p>
           <p className="landing-dev-text">
             ¿Necesitás un sistema de gestión a medida o una auditoría de seguridad para tu negocio?
-            Conocé más soluciones desarrolladas por <strong>Lucas Villagra</strong>.
+            Conocé más soluciones.
           </p>
         </div>
         <div className="landing-dev-links">
@@ -220,7 +220,7 @@ export default function PublicLanding({
             className="secondary landing-dev-link"
             href="https://github.com/Lucas18062025/Group-Repair"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
           >
             GitHub
           </a>
@@ -228,7 +228,7 @@ export default function PublicLanding({
             className="secondary landing-dev-link"
             href="https://www.linkedin.com/in/lucas-villagra-cybersecurity"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
           >
             LinkedIn
           </a>
@@ -236,7 +236,7 @@ export default function PublicLanding({
             className="primary landing-dev-link"
             href="https://portafolio.lucaslean1806.workers.dev/"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
           >
             Ver portafolio
           </a>
