@@ -163,14 +163,14 @@ export default function PublicLanding({
 
           <article className="panel-card landing-contact-card">
             <p className="eyebrow">Ubicación</p>
-            <h3>Buenos Aires 81, San Miguel de Tucumán</h3>
-            <p>Tucumán, Argentina. Recepción presencial de equipos para diagnóstico y reparación en laboratorio.</p>
+            <h3>Buenos Aires 39, T4000 San Miguel de Tucumán, Tucumán</h3>
+            <p>Recepción presencial de equipos para diagnóstico y reparación en laboratorio.</p>
             <p className="landing-muted">Consultá disponibilidad o coordiná tu ingreso por el asistente.</p>
             <a
               className="landing-map-link"
-              href="https://www.google.com/maps/search/?api=1&query=Buenos+Aires+81+San+Miguel+de+Tucuman"
+              href="https://www.google.com/maps/search/?api=1&query=Buenos+Aires+39+T4000+San+Miguel+de+Tucuman+Tucuman"
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
             >
               Ver en Google Maps
             </a>

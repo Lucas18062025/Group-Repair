@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ASSISTANT_SYSTEM_INSTRUCTION,
   buildGeminiHistory,
   buildKnowledgeContext,
   classifyAssistantIntent,
@@ -17,7 +18,14 @@ describe("customer assistant orchestration", () => {
     expect(classifyAssistantIntent("¿Qué servicios hacen?")).toBe("SERVICES");
     expect(classifyAssistantIntent("¿Cuánto cuesta el diagnóstico?")).toBe("PRICING");
     expect(classifyAssistantIntent("¿Atienden los sábados?")).toBe("SCHEDULE");
+    expect(classifyAssistantIntent("¿Dónde queda el taller y cómo llegar?")).toBe("SCHEDULE");
     expect(classifyAssistantIntent("Quiero hablar con una persona")).toBe("HUMAN_SUPPORT");
+  });
+
+  it("includes the exact physical workshop address in system context and fallback replies", () => {
+    expect(ASSISTANT_SYSTEM_INSTRUCTION).toContain("Buenos Aires 39, T4000 San Miguel de Tucumán, Tucumán");
+    expect(deterministicAssistantReply("SCHEDULE")).toContain("Buenos Aires 39, T4000 San Miguel de Tucumán, Tucumán");
+    expect(deterministicAssistantReply("REPAIR_REQUEST")).toContain("Buenos Aires 39, T4000 San Miguel de Tucumán, Tucumán");
   });
 
   it("retrieves only relevant, bounded knowledge entries", () => {
