@@ -163,9 +163,17 @@ export default function PublicLanding({
 
           <article className="panel-card landing-contact-card">
             <p className="eyebrow">Ubicación</p>
-            <h3>San Miguel de Tucumán</h3>
+            <h3>Buenos Aires 81, San Miguel de Tucumán</h3>
             <p>Tucumán, Argentina. Recepción presencial de equipos para diagnóstico y reparación en laboratorio.</p>
             <p className="landing-muted">Consultá disponibilidad o coordiná tu ingreso por el asistente.</p>
+            <a
+              className="landing-map-link"
+              href="https://www.google.com/maps/search/?api=1&query=Buenos+Aires+81+San+Miguel+de+Tucuman"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Ver en Google Maps
+            </a>
           </article>
 
           <article className="panel-card landing-contact-card landing-contact-cta">

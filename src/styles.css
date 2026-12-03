@@ -2411,6 +2411,28 @@ tr:hover td {
   font-size: 12.5px;
 }
 
+.landing-map-link {
+  margin-top: auto;
+  padding-top: 8px;
+  align-self: flex-start;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px solid var(--gold-border);
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.landing-map-link:hover {
+  color: var(--gold-text);
+  border-color: var(--gold-primary);
+}
+
+.landing-map-link:focus-visible {
+  outline: 2px solid var(--gold-primary);
+  outline-offset: 2px;
+}
+
 .landing-contact-cta {
   background: var(--bg-surface-soft);
   border-color: var(--gold-border);
