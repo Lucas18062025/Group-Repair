@@ -1,8 +1,11 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { formatDateTimeDisplay, formatDateTimeLocal } from "./domain/dates";
 import { ORDER_STATUSES } from "./domain/status";
+import PublicLanding from "./components/PublicLanding";
 
 type Tab = "panel" | "clientes" | "equipos" | "ordenes" | "inventario" | "asistencia";
+type PublicSection = "inicio" | "servicios" | "nosotros" | "contacto";
+type PendingChatAction = "REPAIR" | "TRACK" | "CONTACT" | null;
 
 declare global {
   interface Window {
@@ -268,6 +271,36 @@ function renderNavIcon(tabKey: Tab) {
   }
 }
 
+function renderPublicNavIcon(section: PublicSection) {
+  switch (section) {
+    case "inicio":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+      );
+    case "servicios":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+        </svg>
+      );
+    case "nosotros":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        </svg>
+      );
+    case "contacto":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+        </svg>
+      );
+  }
+}
+
 export default function App() {
   const initialTab = new URLSearchParams(window.location.search).get("tab");
   const [tab, setTab] = useState<Tab>(
@@ -281,8 +314,11 @@ export default function App() {
   const [parts, setParts] = useState<Part[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [googleSub, setGoogleSub] = useState<string | null>(null);
+  const [publicSection, setPublicSection] = useState<PublicSection>("inicio");
+  const [pendingChatAction, setPendingChatAction] = useState<PendingChatAction>(null);
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
   const [integrationStatus, setIntegrationStatus] = useState<IntegrationStatus | null>(null);
   const [showIntegrationsPanel, setShowIntegrationsPanel] = useState(false);
@@ -342,11 +378,21 @@ export default function App() {
   const [editingKnowledgeId, setEditingKnowledgeId] = useState<string | null>(null);
   const [knowledgeEditDraft, setKnowledgeEditDraft] = useState<Record<string, string>>({});
 
+  const isAuthenticated = authUser?.status === "APPROVED";
+
   function navigateTab(nextTab: Tab) {
     setTab(nextTab);
     const url = new URL(window.location.href);
     url.searchParams.set("tab", nextTab);
     window.history.pushState({}, "", url);
+  }
+
+  function navigatePublicSection(section: PublicSection) {
+    setPublicSection(section);
+    const target = document.getElementById(section);
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
   async function refresh() {
@@ -391,9 +437,13 @@ export default function App() {
         setAuthConfig(config);
         setAuthUser(me.user);
         setGoogleSub(me.googleSub ?? null);
-        await refresh();
+        if (me.user?.status === "APPROVED") {
+          await refresh();
+        }
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "Error al verificar la sesión");
+      } finally {
+        setAuthChecked(true);
       }
     })();
   }, []);
@@ -423,7 +473,10 @@ export default function App() {
               setAuthUser(result.user);
               setGoogleSub(result.googleSub);
               setMessage(result.user.status === "APPROVED" ? "Sesión iniciada" : "Cuenta creada. Pendiente de aprobación.");
-              if (result.user.status === "APPROVED") await refresh();
+              if (result.user.status === "APPROVED") {
+                setShowLoginOverlay(false);
+                await refresh();
+              }
             } catch (error) {
               const loginError = error instanceof Error ? error.message : "No se pudo iniciar sesión";
               try {
@@ -431,6 +484,7 @@ export default function App() {
                 if (session.user?.status === "APPROVED") {
                   setAuthUser(session.user);
                   setGoogleSub(session.googleSub ?? null);
+                  setShowLoginOverlay(false);
                   setMessage("Sesión iniciada");
                   await refresh();
                   return;
@@ -492,18 +546,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (tab !== "ordenes") return;
+    if (!isAuthenticated || tab !== "ordenes") return;
     void api<{ devices: Device[] }>("/api/devices")
       .then((result) => setAvailableDevices(result.devices))
       .catch((error) => setMessage(error instanceof Error ? error.message : "No se pudieron cargar los equipos"));
-  }, [tab]);
+  }, [tab, isAuthenticated]);
 
   useEffect(() => {
-    if (!showOrderForm || !customerOrderPrefill) return;
+    if (!isAuthenticated || !showOrderForm || !customerOrderPrefill) return;
     void api<{ devices: Device[] }>(`/api/devices?customer=${encodeURIComponent(customerOrderPrefill)}`)
       .then((result) => setAvailableDevices(result.devices))
       .catch(() => setAvailableDevices([]));
-  }, [showOrderForm, customerOrderPrefill]);
+  }, [showOrderForm, customerOrderPrefill, isAuthenticated]);
 
   async function loadIntegrations() {
     try {
@@ -748,6 +802,30 @@ export default function App() {
   async function logout() {
     await api("/api/auth/logout", { method: "POST" });
     setAuthUser(null);
+    setGoogleSub(null);
+    setDashboard(null);
+    setCustomers([]);
+    setOrders([]);
+    setParts([]);
+    setAvailableDevices([]);
+    setAssistantRequests([]);
+    setKnowledgeEntries([]);
+    setSelectedOrder(null);
+    setSelectedCustomer(null);
+    setSelectedPart(null);
+    setAdminUsers([]);
+    setGoogleAccounts([]);
+    setIntegrationStatus(null);
+    setShowIntegrationsPanel(false);
+    setShowOrderForm(false);
+    setShowCustomerForm(false);
+    setShowProductForm(false);
+    setShowMovementForm(false);
+    setShowHistory(false);
+    setEditingOrderId(null);
+    setEditingCustomerId(null);
+    setEditingPartId(null);
+    window.history.replaceState({}, "", "/");
     setMessage("Sesión cerrada");
   }
 
@@ -787,6 +865,27 @@ export default function App() {
     setChatOpen(true);
     if (chatConsent && !chatPublicKey && !chatBusy) void beginConversation();
   }
+
+  function openChatWithAction(action: Exclude<PendingChatAction, null>) {
+    setChatOpen(true);
+    if (chatPublicKey) {
+      if (action === "REPAIR") beginRepairRequest();
+      else if (action === "TRACK") beginOrderTracking();
+      else beginContactRequest();
+      return;
+    }
+    setPendingChatAction(action);
+    if (chatConsent && !chatBusy) void beginConversation();
+  }
+
+  useEffect(() => {
+    if (!chatPublicKey || !pendingChatAction) return;
+    const action = pendingChatAction;
+    setPendingChatAction(null);
+    if (action === "REPAIR") beginRepairRequest();
+    else if (action === "TRACK") beginOrderTracking();
+    else beginContactRequest();
+  }, [chatPublicKey, pendingChatAction]);
 
   async function beginConversation() {
     if (chatBusy || chatPublicKey) return;
@@ -1799,50 +1898,89 @@ export default function App() {
           )}
         </aside>
       )}
-      <div className="app-shell">
+      <div className={`app-shell ${isAuthenticated ? "app-shell-admin" : "app-shell-public"}`}>
       <aside className="sidebar">
         <div className="brand">
           <img className="brand-mark" src="/Group-Repair.jpg" alt="Logo de Group Repair" />
           <div className="brand-text"><strong>GROUP REPAIR</strong><small>Taller Especializado</small></div>
         </div>
-        <nav aria-label="Navegación principal">
-          {([
-            ["panel", "Panel"],
-            ["clientes", "Clientes"],
-            ["equipos", "Equipos"],
-            ["ordenes", "Órdenes"],
-            ["inventario", "Inventario"],
-            ["asistencia", "Asistencia"]
-          ] as Array<[Tab, string]>).map(([key, label]) => (
-            <button key={key} className={tab === key ? "active" : ""} onClick={() => navigateTab(key)}>
-              <span className="nav-icon" aria-hidden="true">{renderNavIcon(key)}</span>
-              <span className="nav-label">{label}</span>
-            </button>
-          ))}
-        </nav>
+        {isAuthenticated ? (
+          <nav aria-label="Navegación principal">
+            {([
+              ["panel", "Panel"],
+              ["clientes", "Clientes"],
+              ["equipos", "Equipos"],
+              ["ordenes", "Órdenes"],
+              ["inventario", "Inventario"],
+              ["asistencia", "Asistencia"]
+            ] as Array<[Tab, string]>).map(([key, label]) => (
+              <button key={key} className={tab === key ? "active" : ""} onClick={() => navigateTab(key)}>
+                <span className="nav-icon" aria-hidden="true">{renderNavIcon(key)}</span>
+                <span className="nav-label">{label}</span>
+              </button>
+            ))}
+          </nav>
+        ) : (
+          <nav aria-label="Navegación pública">
+            {([
+              ["inicio", "Inicio"],
+              ["servicios", "Servicios"],
+              ["nosotros", "Nosotros"],
+              ["contacto", "Contacto"]
+            ] as Array<[PublicSection, string]>).map(([key, label]) => (
+              <button key={key} type="button" className={publicSection === key ? "active" : ""} onClick={() => navigatePublicSection(key)}>
+                <span className="nav-icon" aria-hidden="true">{renderPublicNavIcon(key)}</span>
+                <span className="nav-label">{label}</span>
+              </button>
+            ))}
+          </nav>
+        )}
       </aside>
 
       <main>
         <header className="topbar">
-          <div><p className="eyebrow">Gestión operativa</p><h1>{tab === "panel" ? "Panel general" : tab === "asistencia" ? "Asistencia / Conversaciones" : tab[0].toUpperCase() + tab.slice(1)}</h1></div>
+          {isAuthenticated ? (
+            <div><p className="eyebrow">Gestión operativa</p><h1>{tab === "panel" ? "Panel general" : tab === "asistencia" ? "Asistencia / Conversaciones" : tab[0].toUpperCase() + tab.slice(1)}</h1></div>
+          ) : (
+            <div><p className="eyebrow">Taller especializado</p><h1>Group Repair</h1></div>
+          )}
           <div className="topbar-actions">
-            {busy && <span className="loading">Actualizando</span>}
-            {authUser?.status === "APPROVED" ? (
+            {isAuthenticated && busy && <span className="loading">Actualizando</span>}
+            {isAuthenticated ? (
               <>
                 <span className="session-user">{authUser.name}</span>
                 <button className="secondary" type="button" onClick={logout}>Cerrar sesión</button>
               </>
             ) : (
               <>
-                <span className="session-user">Sin sesión</span>
+                {authUser?.status === "PENDING" && <span className="session-user">Cuenta pendiente</span>}
                 <button className="secondary" type="button" onClick={() => setShowLoginOverlay(true)}>Acceso administrativo</button>
               </>
             )}
           </div>
         </header>
 
-        {message && <div className="notice" role="status">{message}<button aria-label="Cerrar" onClick={() => setMessage("")}>×</button></div>}
+        {message && (isAuthenticated || !/autenticaci[oó]n requerida/i.test(message)) && (
+          <div className="notice" role="status">{message}<button aria-label="Cerrar" onClick={() => setMessage("")}>×</button></div>
+        )}
 
+        {!isAuthenticated ? (
+          authChecked ? (
+            <PublicLanding
+              onRequestRepair={() => openChatWithAction("REPAIR")}
+              onTrackOrder={() => openChatWithAction("TRACK")}
+              onContactWorkshop={() => openChatWithAction("CONTACT")}
+            />
+          ) : (
+            <section className="content public-loading" aria-busy="true" aria-live="polite">
+              <div className="panel-card">
+                <p className="eyebrow">Group Repair</p>
+                <p className="empty">Cargando portal del taller…</p>
+              </div>
+            </section>
+          )
+        ) : (
+          <>
         {tab === "panel" && (
           <section className="content">
             <div className="metrics">
@@ -2556,6 +2694,8 @@ export default function App() {
               </>
             )}
           </section>
+        )}
+          </>
         )}
 
         <footer className="author-footer">

@@ -65,7 +65,13 @@ describe("server-side authorization", () => {
     expect(isPublicApiRoute("POST", "/api/orders/order-1/diagnostics")).toBe(false);
     expect(isPublicApiRoute("POST", "/api/orders/order-1/quotes")).toBe(false);
     expect(isPublicApiRoute("POST", "/api/orders/order-1/payments")).toBe(false);
+    expect(isPublicApiRoute("GET", "/api/dashboard")).toBe(false);
     expect(isPublicApiRoute("GET", "/api/customers")).toBe(false);
+    expect(isPublicApiRoute("GET", "/api/devices")).toBe(false);
+    expect(isPublicApiRoute("GET", "/api/orders")).toBe(false);
+    expect(isPublicApiRoute("GET", "/api/parts")).toBe(false);
+    expect(isPublicApiRoute("GET", "/api/admin/users")).toBe(false);
+    expect(isPublicApiRoute("GET", "/api/admin/assistant/requests")).toBe(false);
     expect(isPublicApiRoute("POST", "/api/unknown")).toBe(false);
     expect(isPublicApiRoute("DELETE", "/api/orders/order-1")).toBe(false);
   });
