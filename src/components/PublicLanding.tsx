@@ -134,14 +134,29 @@ export default function PublicLanding({
           </p>
         </header>
 
-        <div className="landing-pillars-grid">
-          {PILLARS.map((pillar, index) => (
-            <article className="landing-pillar-card" key={pillar.title}>
-              <span className="landing-pillar-step" aria-hidden="true">0{index + 1}</span>
-              <h3>{pillar.title}</h3>
-              <p>{pillar.description}</p>
-            </article>
-          ))}
+        <div className="landing-about-layout">
+          <div className="landing-pillars-grid">
+            {PILLARS.map((pillar, index) => (
+              <article className="landing-pillar-card" key={pillar.title}>
+                <span className="landing-pillar-step" aria-hidden="true">0{index + 1}</span>
+                <h3>{pillar.title}</h3>
+                <p>{pillar.description}</p>
+              </article>
+            ))}
+          </div>
+
+          <figure className="landing-about-media">
+            <img
+              src="/repair-detail.jpg"
+              alt="Técnico de Group Repair trabajando en la reparación de precisión de un smartphone abierto"
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption>
+              <span>Laboratorio técnico</span>
+              <strong>Precisión en cada intervención</strong>
+            </figcaption>
+          </figure>
         </div>
       </section>
 
