@@ -218,7 +218,7 @@ export default function PublicLanding({
         <div className="landing-dev-links">
           <a
             className="secondary landing-dev-link"
-            href="https://github.com/Lucas18062025/Group-Repair"
+            href="https://github.com/Lucas18062025"
             target="_blank"
             rel="noopener noreferrer"
           >
