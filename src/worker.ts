@@ -23,6 +23,7 @@ import {
   isPublicApiRoute
 } from "./domain/authz";
 import { determineCustomerDeletionAction } from "./domain/customer";
+import { determineOrderDeletionAction } from "./domain/order-deletion";
 import {
   generateR2StorageKey,
   isValidCategory,
@@ -1597,26 +1598,87 @@ export default {
         if (!authenticatedSession) return json({ error: "Se requiere una sesión aprobada para eliminar órdenes" }, 401);
         requireRole(authenticatedSession, "admin");
         const order = await env.DB.prepare(
-          "SELECT id,workshop_id,device_id,owner_user_id,assigned_user_id FROM repair_orders WHERE id=?1 AND workshop_id=?2"
-        ).bind(orderId, WORKSHOP_ID).first<{ id: string; workshop_id: string; device_id: string; owner_user_id: string | null; assigned_user_id: string | null }>();
+          "SELECT id,workshop_id,device_id,reference,owner_user_id,assigned_user_id FROM repair_orders WHERE id=?1 AND workshop_id=?2"
+        ).bind(orderId, WORKSHOP_ID).first<{ id: string; workshop_id: string; device_id: string; reference: string; owner_user_id: string | null; assigned_user_id: string | null }>();
         if (!order) return json({ error: "Orden no encontrada" }, 404);
         requireOrderAccess(authenticatedSession, order);
         const dependencies = await env.DB.prepare(`
           SELECT
-            (SELECT COUNT(*) FROM diagnostics WHERE order_id=?1) +
-            (SELECT COUNT(*) FROM quote_versions WHERE order_id=?1) +
-            (SELECT COUNT(*) FROM payment_transactions WHERE order_id=?1) +
-            (SELECT COUNT(*) FROM stock_movements WHERE order_id=?1) AS count
-        `).bind(orderId).first<{ count: number }>();
-        if ((dependencies?.count ?? 0) > 0) {
-          return json({ error: "No se puede eliminar: la orden tiene historial o registros asociados. Cancelala para conservar trazabilidad." }, 409);
-        }
-        await env.DB.batch([
-          env.DB.prepare("DELETE FROM order_status_events WHERE order_id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID),
-          env.DB.prepare("DELETE FROM repair_orders WHERE id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID),
-          env.DB.prepare("DELETE FROM devices WHERE id=?1 AND workshop_id=?2 AND NOT EXISTS (SELECT 1 FROM repair_orders WHERE device_id=?1)").bind(order.device_id, WORKSHOP_ID)
+            (SELECT COUNT(*) FROM payment_transactions WHERE order_id=?1 AND workshop_id=?2) AS payments,
+            (SELECT COUNT(*) FROM stock_movements WHERE order_id=?1 AND workshop_id=?2) AS stockMovements,
+            (SELECT COUNT(*) FROM part_reservations WHERE order_id=?1 AND workshop_id=?2 AND status='ACTIVE') AS activeReservations
+        `).bind(orderId, WORKSHOP_ID).first<{ payments: number; stockMovements: number; activeReservations: number }>();
+        const decision = determineOrderDeletionAction({
+          payments: dependencies?.payments ?? 0,
+          stockMovements: dependencies?.stockMovements ?? 0,
+          activeReservations: dependencies?.activeReservations ?? 0
+        });
+        if (decision.action === "block") return json({ error: decision.reason }, 409);
+
+        // Snapshot every record that will be removed or unlinked so the audit trail keeps the history.
+        const [events, diagnostics, quotes, attachments, requests, reservations] = await Promise.all([
+          env.DB.prepare("SELECT * FROM order_status_events WHERE order_id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID).all(),
+          env.DB.prepare("SELECT * FROM diagnostics WHERE order_id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID).all(),
+          env.DB.prepare("SELECT * FROM quote_versions WHERE order_id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID).all(),
+          env.DB.prepare(
+            "SELECT id,storage_provider,object_key,file_name,mime_type,file_size,category,uploaded_by,created_at,deleted_at FROM order_attachments WHERE order_id=?1 AND workshop_id=?2"
+          ).bind(orderId, WORKSHOP_ID).all<{ id: string; storage_provider: string; object_key: string | null } & Record<string, unknown>>(),
+          env.DB.prepare("SELECT id,reference,status FROM service_requests WHERE order_id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID).all(),
+          env.DB.prepare("SELECT id,part_id,quantity,status,reference FROM part_reservations WHERE order_id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID).all()
         ]);
-        await audit(env.DB, "order.deleted", "repair_order", orderId, { duplicateCorrection: true }, authenticatedSession.id);
+
+        const timestamp = now();
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM order_attachments WHERE order_id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID),
+          env.DB.prepare("DELETE FROM order_status_events WHERE order_id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID),
+          env.DB.prepare("DELETE FROM quote_lines WHERE quote_version_id IN (SELECT id FROM quote_versions WHERE order_id=?1 AND workshop_id=?2)").bind(orderId, WORKSHOP_ID),
+          env.DB.prepare("DELETE FROM quote_versions WHERE order_id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID),
+          env.DB.prepare("DELETE FROM diagnostics WHERE order_id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID),
+          env.DB.prepare("UPDATE part_reservations SET order_id=NULL WHERE order_id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID),
+          env.DB.prepare("UPDATE service_requests SET order_id=NULL WHERE order_id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID),
+          env.DB.prepare("DELETE FROM repair_orders WHERE id=?1 AND workshop_id=?2").bind(orderId, WORKSHOP_ID),
+          env.DB.prepare(
+            "DELETE FROM devices WHERE id=?1 AND workshop_id=?2 AND NOT EXISTS (SELECT 1 FROM repair_orders WHERE device_id=?1) AND NOT EXISTS (SELECT 1 FROM order_attachments WHERE device_id=?1)"
+          ).bind(order.device_id, WORKSHOP_ID),
+          env.DB.prepare(`
+            INSERT INTO audit_events
+              (id,workshop_id,actor_id,action,entity_type,entity_id,metadata,created_at,request_id,before_json,after_json)
+            VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
+          `).bind(
+            uuid(), WORKSHOP_ID, authenticatedSession.id, "order.deleted", "repair_order", orderId,
+            JSON.stringify({
+              reference: order.reference,
+              attachmentsRemoved: attachments.results.length,
+              serviceRequestsUnlinked: requests.results.length,
+              reservationsUnlinked: reservations.results.length
+            }),
+            timestamp, requestId,
+            JSON.stringify({
+              order,
+              statusEvents: events.results,
+              diagnostics: diagnostics.results,
+              quotes: quotes.results,
+              attachments: attachments.results,
+              serviceRequests: requests.results,
+              partReservations: reservations.results
+            }),
+            null
+          )
+        ]);
+
+        // Binary attachments are removed after the database commit: an orphan object is
+        // cheaper than a broken attachment row pointing at a missing file.
+        if (env.FILES) {
+          for (const attachment of attachments.results) {
+            if (attachment.storage_provider === "R2" && attachment.object_key) {
+              try {
+                await env.FILES.delete(attachment.object_key);
+              } catch {
+                // Best effort: the order and its metadata are already gone.
+              }
+            }
+          }
+        }
         return json({ ok: true });
       }
 

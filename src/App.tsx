@@ -1516,10 +1516,10 @@ export default function App() {
     }
   }
 
-  async function deleteOrder(orderId: string) {
-    if (!window.confirm("¿Eliminar esta orden vacía y sus datos auxiliares?")) return;
+  async function deleteOrder(order: Order) {
+    if (!window.confirm(`¿Eliminar la orden ${order.reference}?\n\nSe borrarán sus fotos, adjuntos, presupuestos, diagnósticos y eventos de estado. La acción queda registrada en auditoría y no se puede deshacer.`)) return;
     try {
-      await api(`/api/orders/${orderId}`, { method: "DELETE" });
+      await api(`/api/orders/${order.id}`, { method: "DELETE" });
       setSelectedOrder(null);
       setMessage("Orden eliminada");
       await refresh();
@@ -2266,7 +2266,9 @@ export default function App() {
                     <button className="secondary" type="button" onClick={() => editOrder(selectedOrder)}>Editar orden</button>
                     <button className="primary" type="button" onClick={() => changeOrderStatus(selectedOrder, "DIAGNOSIS")}>Pasar a diagnóstico</button>
                     <button className="secondary" type="button" onClick={() => changeOrderStatus(selectedOrder, "CANCELLED")}>Cancelar</button>
-                    <button className="danger" type="button" onClick={() => deleteOrder(selectedOrder.id)}>Eliminar orden</button>
+                    {authUser?.role === "admin" && (
+                      <button className="danger" type="button" onClick={() => deleteOrder(selectedOrder)}>Eliminar orden</button>
+                    )}
                   </div>
               </article>
             )}
