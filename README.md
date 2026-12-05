@@ -27,7 +27,7 @@ Los secretos de Google, Gemini y Cloudflare no se exponen al frontend. Configure
 
 ## Órdenes e inventario
 
-Las órdenes muestran detalle completo, relación con cliente/equipo, recepción, observaciones, accesorios, estado, técnico y presupuesto. Los registros vacíos pueden corregirse o eliminarse con protección; una orden con historial asociado no se elimina para preservar trazabilidad.
+Las órdenes muestran detalle completo, relación con cliente/equipo, recepción, observaciones, accesorios, estado, técnico y presupuesto. Solo `admin` puede eliminar órdenes: la eliminación borra adjuntos/fotos (incluidos los objetos R2), eventos de estado, diagnósticos y presupuestos, desvincula solicitudes de asistencia y reservas liberadas, y guarda un snapshot completo en `audit_events` antes de borrar. Se bloquea con `409` si la orden tiene pagos, movimientos de inventario o reservas activas, porque esos registros son inmutables: en ese caso debe cancelarse la orden para conservar la trazabilidad.
 
 El stock se calcula exclusivamente desde movimientos de inventario inmutables. Al crear un repuesto puede registrarse el stock inicial como movimiento `IN`; las entradas, salidas, ajustes y reversiones se registran con actor, motivo, referencia generada en servidor, `stock_before`/`stock_after` y guarda atómica contra escrituras concurrentes. El disponible es `stock - reservas activas`. Las reservas se crean y liberan explícitamente con `POST/DELETE /api/parts/:id/reservations`, quedan auditadas y nunca se eliminan. No existe borrado en cascada de movimientos: un repuesto con historial solo puede archivarse. La auditoría registra actor, `request_id`, timestamp UTC y before/after minimizado en operaciones sensibles.
 
